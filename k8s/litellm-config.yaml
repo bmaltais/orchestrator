@@ -1,0 +1,216 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: litellm-config
+  namespace: default
+  labels:
+    app: litellm
+    mvp: "1"
+data:
+  config.yaml: |
+    model_list:
+      # Core local models
+      - model_name: reasoning
+        litellm_params:
+          model: openai/qwen/qwen3.5
+          api_base: http://vllm-gx10:8000/v1
+          api_key: "EMPTY"
+          metadata:
+            task_type: reasoning
+            capability: thought-chain
+            provider: vllm
+
+      - model_name: fast
+        litellm_params:
+          model: ollama/qwen3.5:latest
+          api_base: http://ollama-desktop:11434
+          metadata:
+            task_type: fast
+            capability: quick-response
+            provider: ollama
+
+      - model_name: code
+        litellm_params:
+          model: ollama/qwen3.5:latest
+          api_base: http://ollama-desktop:11434
+          metadata:
+            task_type: code
+            capability: code-generation
+            provider: ollama
+
+      - model_name: embeddings
+        litellm_params:
+          model: ollama/nomic-embed-text
+          api_base: http://ollama-desktop:11434
+          metadata:
+            task_type: embeddings
+            capability: vector-search
+            provider: ollama
+
+      - model_name: vision
+        litellm_params:
+          model: ollama/llava:13b-v1.6
+          api_base: http://ollama-desktop:11434
+          metadata:
+            task_type: vision
+            capability: image-analysis
+            provider: ollama
+
+      # Orchestrator aliases for local models
+      - model_name: orchestrator/reasoning
+        litellm_params:
+          model: reasoning
+          metadata:
+            task_type: reasoning
+            capability: thought-chain
+            orchestrator_alias: true
+
+      - model_name: orchestrator/code
+        litellm_params:
+          model: code
+          metadata:
+            task_type: code
+            capability: code-generation
+            orchestrator_alias: true
+
+      - model_name: orchestrator/fast
+        litellm_params:
+          model: fast
+          metadata:
+            task_type: fast
+            capability: quick-response
+            orchestrator_alias: true
+
+      - model_name: orchestrator/vision
+        litellm_params:
+          model: vision
+          metadata:
+            task_type: vision
+            capability: image-analysis
+            orchestrator_alias: true
+
+      - model_name: orchestrator/embeddings
+        litellm_params:
+          model: embeddings
+          metadata:
+            task_type: embeddings
+            capability: vector-search
+            orchestrator_alias: true
+
+      # OpenRouter free models
+      - model_name: openrouter/gemini-flash-lite
+        litellm_params:
+          model: openrouter/google/gemini-2.0-flash-lite:free
+          api_key: os.environ/OPENROUTER_API_KEY
+          metadata:
+            task_type: fast
+            capability: quick-response
+            provider: openrouter
+            context_length: 1048576
+
+      - model_name: openrouter/gemini-pro-exp
+        litellm_params:
+          model: openrouter/google/gemini-2.0-pro-exp-02-05:free
+          api_key: os.environ/OPENROUTER_API_KEY
+          metadata:
+            task_type: reasoning
+            capability: thought-chain
+            provider: openrouter
+            context_length: 2097152
+
+      - model_name: openrouter/mistral-small
+        litellm_params:
+          model: openrouter/mistralai/mistral-small-24b-instruct-2501:free
+          api_key: os.environ/OPENROUTER_API_KEY
+          metadata:
+            task_type: fast
+            capability: quick-response
+            provider: openrouter
+            context_length: 32768
+
+      - model_name: openrouter/qwen-2.5-7b
+        litellm_params:
+          model: openrouter/qwen/qwen-2.5-7b-instruct:free
+          api_key: os.environ/OPENROUTER_API_KEY
+          metadata:
+            task_type: fast
+            capability: quick-response
+            provider: openrouter
+            context_length: 32768
+
+      - model_name: openrouter/codestral
+        litellm_params:
+          model: openrouter/mistralai/codestral-2501:free
+          api_key: os.environ/OPENROUTER_API_KEY
+          metadata:
+            task_type: code
+            capability: code-generation
+            provider: openrouter
+            context_length: 32768
+
+      # OpenRouter aliases for orchestrator
+      - model_name: orchestrator/openrouter/reasoning
+        litellm_params:
+          model: openrouter/gemini-pro-exp
+          metadata:
+            task_type: reasoning
+            capability: thought-chain
+            orchestrator_alias: true
+            provider: openrouter
+
+      - model_name: orchestrator/openrouter/fast
+        litellm_params:
+          model: openrouter/gemini-flash-lite
+          metadata:
+            task_type: fast
+            capability: quick-response
+            orchestrator_alias: true
+            provider: openrouter
+
+      - model_name: orchestrator/openrouter/code
+        litellm_params:
+          model: openrouter/codestral
+          metadata:
+            task_type: code
+            capability: code-generation
+            orchestrator_alias: true
+            provider: openrouter
+
+    router_settings:
+      routing_strategy: least-busy
+      fallbacks:
+        - reasoning: ["fast", "openrouter/gemini-pro-exp"]
+        - code: ["fast", "openrouter/codestral"]
+        - fast: ["openrouter/gemini-flash-lite", "openrouter/qwen-2.5-7b"]
+      success_rate_threshold: 0.9
+      model_group_routing_rules:
+        - task_type: reasoning
+          preferred_model: orchestrator/reasoning
+          fallback_models: ["openrouter/gemini-pro-exp"]
+        - task_type: code
+          preferred_model: orchestrator/code
+          fallback_models: ["openrouter/codestral"]
+        - task_type: fast
+          preferred_model: orchestrator/fast
+          fallback_models: ["openrouter/gemini-flash-lite"]
+        - task_type: vision
+          preferred_model: orchestrator/vision
+        - task_type: embeddings
+          preferred_model: orchestrator/embeddings
+
+    litellm_settings:
+      drop_params: true
+      request_timeout: 600
+      max_budget: 100.0
+      budget_duration: 24h
+      rpm: 100
+      tpm: 50000
+      callback_methods:
+        - langfuse
+      telemetry: false
+      cache: true
+      cache_params:
+        type: redis
+        host: redis
+        port: 6379
+        db: 0

@@ -1,0 +1,8 @@
+# K8s secrets — NEVER commit these
+k8s/*-secret*.yaml
+k8s/*-azure*.yaml
+k8s/*-openrouter*.yaml
+
+# Local env files
+.env
+.env.*
